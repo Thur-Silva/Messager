@@ -46,12 +46,24 @@ npm test                  # 106 testes, ~1,2 s, sem rede e sem SMTP
 npx vercel dev            # http://localhost:3000/api/send
 ```
 
-### 4. Deploy
+### 4. Configurar a Vercel
+
+Nada precisa ser configurado no painel além das variáveis de ambiente — sem
+framework preset, sem build command, sem output directory. O projeto é
+zero-config: cada arquivo em `api/` vira uma function automaticamente.
+
+**Versão do Node** vem de `engines.node` no `package.json` (`22.x`). Não declare
+`runtime` em `vercel.json`: aquela chave é para runtimes de comunidade e exige
+versão explícita — declarar `nodejs22.x` ali quebra o build com
+`Function Runtimes must have a valid version`.
+
+**Variáveis** — pelo CLI:
 
 ```bash
 npx vercel login
 npx vercel link
 
+# Repita para preview e development se for usar esses ambientes
 npx vercel env add HASH production
 npx vercel env add SMTP_USER production
 npx vercel env add SMTP_PASS production
@@ -60,7 +72,32 @@ npx vercel env add SMTP_PORT production
 npx vercel deploy --prod
 ```
 
-Confirme com `curl https://<seu-deploy>.vercel.app/api/health`.
+Ou pelo painel: **Project → Settings → Environment Variables**. Marque
+`Production` (e `Preview`, se for testar em branch). Variável adicionada **não
+afeta um deploy existente** — é preciso um novo deploy ou *Redeploy*.
+
+Para desenvolver local com as variáveis do projeto: `npx vercel env pull .env`.
+
+Confirme o deploy com:
+
+```bash
+curl https://<seu-deploy>.vercel.app/api/health
+curl "https://<seu-deploy>.vercel.app/api/health?deep=1" -H "Authorization: Bearer $HASH"
+```
+
+O primeiro responde `200 ok` se a instância subiu configurada. O segundo valida o
+SMTP de verdade — é o teste que prova que a senha de app está correta, sem gastar
+um e-mail da cota diária.
+
+### Se o deploy falhar
+
+| Sintoma | Causa | Correção |
+|---|---|---|
+| `Function Runtimes must have a valid version` | `runtime` declarado em `vercel.json` para o runtime nativo | Remova a chave `runtime`; a versão vem de `engines.node` |
+| `Warning: "vercel" found in project dependencies` | `vercel` como devDependency | Inofensivo — só um aviso, o build ignora |
+| `500 CONFIGURATION_ERROR` no `/api/send` | Variável faltando, ou adicionada depois do último deploy | O corpo do erro lista o que falta em `details.missing`. Redeploy após adicionar |
+| `422 DISPATCH_FAILED` com `EAUTH` | `SMTP_PASS` não é senha de app, ou 2FA desativada | Gere a senha de app; a senha da conta nunca funciona |
+| Timeout no envio | Porta bloqueada na rota de saída | Troque `SMTP_PORT` de `465` para `587` (STARTTLS) |
 
 ## Configuração
 
