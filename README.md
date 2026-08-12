@@ -42,7 +42,7 @@ Mínimo aceito: 32 caracteres — abaixo disso o serviço recusa subir.
 ```bash
 cp .env.example .env      # preencha HASH, SMTP_USER, SMTP_PASS, SMTP_PORT
 npm install
-npm test                  # 93 testes, ~1,3 s, sem rede
+npm test                  # 106 testes, ~1,2 s, sem rede e sem SMTP
 npx vercel dev            # http://localhost:3000/api/send
 ```
 
@@ -195,7 +195,7 @@ src/domain/               Regra de negócio pura — sem HTTP, sem libs, sem env
 src/application/          Casos de uso, DTOs e portas de orquestração
 src/infrastructure/       Adapters: SMTP, crypto, config, log + container
 src/presentation/http/    Controllers, CORS, mapeamento de erro → status
-tests/                    93 testes (runner nativo do Node)
+tests/                    106 testes, unitários + integração (runner nativo do Node)
 docs/                     Arquitetura, linguagem ubíqua, backlog
 ```
 

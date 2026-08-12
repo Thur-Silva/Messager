@@ -29,9 +29,15 @@ grep -rn "nodemailer\|process.env\|require(" src/domain/
 grep -rn "infrastructure\|presentation\|application" src/domain/
 ```
 
-A consequência prática: **os 93 testes rodam em ~1,3 s sem rede, sem SMTP e sem
-variável de ambiente**. Não porque escrevemos mocks elaborados — porque não há
-nada para mockar. Cada dublê em `tests/support/fakes.js` tem menos de 20 linhas.
+A consequência prática: **os 106 testes rodam em ~1,2 s sem rede e sem SMTP**. Não
+porque escrevemos mocks elaborados — porque não há nada para mockar. Cada dublê em
+`tests/support/fakes.js` tem menos de 20 linhas.
+
+`tests/http-endpoints.test.js` fecha o outro lado: exercita `api/send.js` e
+`api/health.js` com o container **real** (config, nodemailer, controllers) por
+todos os caminhos que não tocam o SMTP. É o teste que pega erro de fiação no
+composition root — o defeito que passa por baixo de qualquer teste unitário de
+camada isolada.
 
 ## Mapa de portas e adapters
 
