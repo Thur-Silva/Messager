@@ -78,8 +78,10 @@ export function getContainer(env = process.env) {
     },
   });
 
+  const credentialVerifier = new Sha256CredentialVerifier(config.credentialHash);
+
   const authorizeCaller = new AuthorizeCallerUseCase({
-    credentialVerifier: new Sha256CredentialVerifier(config.credentialHash),
+    credentialVerifier,
     rateLimiter: new TokenBucketRateLimiter({
       ratePerMinute: config.policy.rateLimitPerMinute,
       burst: config.policy.rateLimitBurst,
@@ -94,7 +96,15 @@ export function getContainer(env = process.env) {
     senderAddress: config.sender.address,
   });
 
-  container = { config, sendMessage, authorizeCaller, dispatcher, logger, concurrencyGuard };
+  container = {
+    config,
+    sendMessage,
+    authorizeCaller,
+    credentialVerifier,
+    dispatcher,
+    logger,
+    concurrencyGuard,
+  };
   return container;
 }
 
