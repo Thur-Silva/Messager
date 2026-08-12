@@ -42,7 +42,7 @@ Mínimo aceito: 32 caracteres — abaixo disso o serviço recusa subir.
 ```bash
 cp .env.example .env      # preencha HASH, SMTP_USER, SMTP_PASS, SMTP_PORT
 npm install
-npm test                  # 106 testes, ~1,2 s, sem rede e sem SMTP
+npm test                  # 117 testes, ~2 s, sem rede e sem SMTP
 npx vercel dev            # http://localhost:3000/api/send
 ```
 
@@ -96,7 +96,7 @@ um e-mail da cota diária.
 | `Function Runtimes must have a valid version` | `runtime` declarado em `vercel.json` para o runtime nativo | Remova a chave `runtime`; a versão vem de `engines.node` |
 | `Warning: "vercel" found in project dependencies` | `vercel` como devDependency | Inofensivo — só um aviso, o build ignora |
 | `500 CONFIGURATION_ERROR` no `/api/send` | Variável faltando, ou adicionada depois do último deploy | O corpo do erro lista o que falta em `details.missing`. Redeploy após adicionar |
-| `422 DISPATCH_FAILED` com `EAUTH` | `SMTP_PASS` não é senha de app, ou 2FA desativada | Gere a senha de app; a senha da conta nunca funciona |
+| `422 DISPATCH_FAILED` com `EAUTH`, ou `health?deep=1` com `smtpErrorCode: EAUTH` | `SMTP_PASS` não é senha de app, senha revogada, ou 2FA desativada | Gere uma nova senha de app **na conta do `SMTP_USER`**; a senha da conta nunca funciona |
 | Timeout no envio | Porta bloqueada na rota de saída | Troque `SMTP_PORT` de `465` para `587` (STARTTLS) |
 
 ## Configuração
@@ -207,8 +207,10 @@ curl "https://<seu-deploy>.vercel.app/api/health?deep=1" -H "Authorization: Bear
 ```
 
 Com `?deep=1` **e** credencial: faz handshake SMTP real e responde `200 ok` ou
-`503 degraded`. Exige credencial porque, sem isso, qualquer um poderia forçar
-handshakes contra o Gmail em laço e consumir a cota de conexões.
+`503 degraded` — neste caso com `checks.smtpErrorCode` dizendo **por quê**
+(`EAUTH` = senha de app recusada, `ETIMEDOUT` = rede). Exige credencial porque,
+sem isso, qualquer um poderia forçar handshakes contra o Gmail em laço e consumir
+a cota de conexões.
 
 ## Integração: o que vale fazer
 
@@ -232,7 +234,7 @@ src/domain/               Regra de negócio pura — sem HTTP, sem libs, sem env
 src/application/          Casos de uso, DTOs e portas de orquestração
 src/infrastructure/       Adapters: SMTP, crypto, config, log + container
 src/presentation/http/    Controllers, CORS, mapeamento de erro → status
-tests/                    106 testes, unitários + integração (runner nativo do Node)
+tests/                    117 testes, unitários + integração (runner nativo do Node)
 docs/                     Arquitetura, linguagem ubíqua, backlog
 ```
 

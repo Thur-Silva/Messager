@@ -94,7 +94,9 @@ export class FakeDispatcher extends MessageDispatcher {
   }
 
   async healthCheck() {
-    return this.mode === 'accept';
+    return this.mode === 'accept'
+      ? { reachable: true, code: null }
+      : { reachable: false, code: 'EAUTH' };
   }
 }
 

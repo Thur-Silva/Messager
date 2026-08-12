@@ -25,11 +25,22 @@ export async function readJsonBody(req, limitBytes) {
   const declared = Number.parseInt(req.headers['content-length'] ?? '', 10);
   if (!Number.isNaN(declared) && declared > limitBytes) throw new PayloadTooLargeError(limitBytes);
 
-  // A Vercel pode entregar o corpo já desserializado quando o Content-Type é
-  // application/json. Nesse caso a leitura do stream já ocorreu.
-  if (req.body !== undefined && req.body !== null && req.body !== '') {
-    if (typeof req.body === 'object' && !Buffer.isBuffer(req.body)) return req.body;
-    return parseJson(Buffer.isBuffer(req.body) ? req.body.toString('utf8') : String(req.body));
+  // A Vercel entrega o corpo já desserializado em `req.body` quando o
+  // Content-Type é application/json — e o faz por um **getter preguiçoso**: com
+  // JSON malformado, o throw acontece na leitura da propriedade, não no nosso
+  // `JSON.parse`. Sem este try, erro do cliente escapa como exceção inesperada
+  // e vira `500 INTERNAL_ERROR` em vez de `400 MALFORMED_REQUEST`.
+  // Confirmado em produção: POST com `{quebrado` respondia 500.
+  let preParsed;
+  try {
+    preParsed = req.body;
+  } catch (error) {
+    throw new MalformedRequestError(`JSON inválido (${error.message})`);
+  }
+
+  if (preParsed !== undefined && preParsed !== null && preParsed !== '') {
+    if (typeof preParsed === 'object' && !Buffer.isBuffer(preParsed)) return preParsed;
+    return parseJson(Buffer.isBuffer(preParsed) ? preParsed.toString('utf8') : String(preParsed));
   }
 
   const raw = await readStream(req, limitBytes);
@@ -61,13 +72,17 @@ function readStream(req, limitBytes) {
     };
 
     const onData = (chunk) => {
-      size += chunk.length;
+      // Se alguém no caminho já chamou `setEncoding`, os chunks chegam como
+      // string e `Buffer.concat` lançaria TypeError — erro nosso virando 500
+      // por causa de um detalhe do ambiente. Normalizamos na entrada.
+      const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      size += buffer.length;
       if (size > limitBytes) {
         req.destroy(); // corta a conexão: não faz sentido receber o resto
         finish(reject, new PayloadTooLargeError(limitBytes));
         return;
       }
-      chunks.push(chunk);
+      chunks.push(buffer);
     };
     const onEnd = () => finish(resolve, Buffer.concat(chunks).toString('utf8'));
     const onError = (error) =>

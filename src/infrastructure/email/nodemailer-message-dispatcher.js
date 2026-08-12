@@ -111,13 +111,18 @@ export class NodemailerMessageDispatcher extends MessageDispatcher {
     return new DispatchFailedError(reason, { transient, providerCode: code ?? String(responseCode || '') });
   }
 
-  /** Handshake SMTP sem enviar mensagem — usado pelo health check profundo. */
+  /**
+   * Handshake SMTP sem enviar mensagem — usado pelo health check profundo.
+   *
+   * Propaga o código do erro (`EAUTH`, `ETIMEDOUT`, …), nunca a mensagem crua do
+   * provedor: o código é diagnóstico suficiente e não carrega dado sensível.
+   */
   async healthCheck() {
     try {
       await this.transporter.verify();
-      return true;
-    } catch {
-      return false;
+      return { reachable: true, code: null };
+    } catch (error) {
+      return { reachable: false, code: error?.code ?? String(error?.responseCode ?? 'UNKNOWN') };
     }
   }
 }

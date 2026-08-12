@@ -11,6 +11,7 @@
  */
 import { test, describe, before } from 'node:test';
 import assert from 'node:assert/strict';
+import { Readable } from 'node:stream';
 
 const HASH = 'h'.repeat(64);
 
@@ -137,6 +138,82 @@ describe('POST /api/send (integração)', () => {
     assert.equal(barrada.statusCode, 429);
     assert.equal(barrada.payload.error.code, 'RATE_LIMIT_EXCEEDED');
     assert.ok(Number(barrada.headers['Retry-After']) >= 1);
+  });
+});
+
+/**
+ * Regressões de leitura do corpo.
+ *
+ * Estes casos existem porque a primeira versão dos testes de integração sempre
+ * entregava `req.body` já desserializado — o caminho fácil, e justamente o que a
+ * Vercel **não** faz quando o JSON é inválido. O defeito só apareceu em produção:
+ * `POST` com `{quebrado` respondia `500 INTERNAL_ERROR` em vez de `400`.
+ */
+describe('leitura do corpo (integração)', () => {
+  /** Reproduz o getter preguiçoso da Vercel, que lança ao desserializar. */
+  const reqWithThrowingBody = (ip) => ({
+    method: 'POST',
+    url: '/api/send',
+    headers: { ...AUTH, 'content-type': 'application/json' },
+    socket: { remoteAddress: ip },
+    on() {},
+    get body() {
+      throw new SyntaxError("Unexpected token q in JSON at position 1");
+    },
+  });
+
+  /** IncomingMessage-like real: o corpo vem do stream, sem pré-desserialização. */
+  const streamReq = (chunks, ip) =>
+    Object.assign(Readable.from(chunks), {
+      method: 'POST',
+      url: '/api/send',
+      headers: { ...AUTH, 'content-type': 'application/json' },
+      socket: { remoteAddress: ip },
+    });
+
+  const run = async (req) => {
+    const res = makeRes();
+    await sendHandler(req, res);
+    return res;
+  };
+
+  test('getter de corpo que lança vira 400, não 500', async () => {
+    const res = await run(reqWithThrowingBody('192.0.2.1'));
+    assert.equal(res.statusCode, 400);
+    assert.equal(res.payload.error.code, 'MALFORMED_REQUEST');
+  });
+
+  test('corpo pré-entregue como string inválida vira 400', async () => {
+    const res = await call(sendHandler, { headers: AUTH, body: '{quebrado', ip: '192.0.2.2' });
+    assert.equal(res.statusCode, 400);
+    assert.equal(res.payload.error.code, 'MALFORMED_REQUEST');
+  });
+
+  test('lê o corpo do stream quando chunks são Buffer', async () => {
+    const res = await run(streamReq([Buffer.from('{"to":"a@b.com","body":"x"}')], '192.0.2.3'));
+    // Chegou ao domínio e parou na invariante: prova que o corpo foi lido.
+    assert.equal(res.statusCode, 400);
+    assert.equal(res.payload.error.code, 'INVALID_SUBJECT');
+  });
+
+  test('lê o corpo do stream quando chunks são string (setEncoding no caminho)', async () => {
+    const res = await run(streamReq(['{"to":"a@b.com",', '"body":"x"}'], '192.0.2.4'));
+    assert.equal(res.statusCode, 400);
+    assert.equal(res.payload.error.code, 'INVALID_SUBJECT');
+  });
+
+  test('corpo vazio no stream vira 400 com motivo explícito', async () => {
+    const res = await run(streamReq([], '192.0.2.5'));
+    assert.equal(res.statusCode, 400);
+    assert.equal(res.payload.error.code, 'MALFORMED_REQUEST');
+  });
+
+  test('Content-Length acima do teto vira 413 sem ler o corpo', async () => {
+    const req = streamReq(['{}'], '192.0.2.6');
+    req.headers['content-length'] = '99999999';
+    const res = await run(req);
+    assert.equal(res.statusCode, 413);
+    assert.equal(res.payload.error.code, 'PAYLOAD_TOO_LARGE');
   });
 });
 

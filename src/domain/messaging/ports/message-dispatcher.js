@@ -22,7 +22,12 @@ export class MessageDispatcher {
 
   /**
    * Verificação de saúde do transporte (usada pelo endpoint /api/health).
-   * @returns {Promise<boolean>}
+   *
+   * Devolve o **motivo** da falha, não só um booleano: em produção, "SMTP
+   * inalcançável" sem código obriga a investigar do zero, enquanto `EAUTH` versus
+   * `ETIMEDOUT` aponta direto para credencial versus rede.
+   *
+   * @returns {Promise<{ reachable: boolean, code: string|null }>}
    */
   async healthCheck() {
     throw new Error('MessageDispatcher.healthCheck: não implementado');

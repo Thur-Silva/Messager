@@ -29,7 +29,7 @@ grep -rn "nodemailer\|process.env\|require(" src/domain/
 grep -rn "infrastructure\|presentation\|application" src/domain/
 ```
 
-A consequência prática: **os 106 testes rodam em ~1,2 s sem rede e sem SMTP**. Não
+A consequência prática: **os 117 testes rodam em ~2 s sem rede e sem SMTP**. Não
 porque escrevemos mocks elaborados — porque não há nada para mockar. Cada dublê em
 `tests/support/fakes.js` tem menos de 20 linhas.
 

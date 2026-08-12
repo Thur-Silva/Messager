@@ -74,11 +74,16 @@ export class HealthController {
       return;
     }
 
-    const smtpReachable = await dispatcher.healthCheck();
-    sendJson(res, smtpReachable ? 200 : 503, {
+    const smtp = await dispatcher.healthCheck();
+    sendJson(res, smtp.reachable ? 200 : 503, {
       ...body,
-      status: smtpReachable ? 'ok' : 'degraded',
-      checks: { smtp: smtpReachable ? 'reachable' : 'unreachable' },
+      status: smtp.reachable ? 'ok' : 'degraded',
+      checks: {
+        smtp: smtp.reachable ? 'reachable' : 'unreachable',
+        // O código só aparece na checagem autenticada, e é o que transforma
+        // "está quebrado" em "a senha de app foi recusada".
+        ...(smtp.code === null ? {} : { smtpErrorCode: smtp.code }),
+      },
     });
   }
 
