@@ -1,0 +1,22 @@
+{
+  "name": "ivy-messager",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Bounded context de Messageria: API de envio de e-mail protegida por credencial. Arquitetura DDD/Hexagonal, pronta para Vercel.",
+  "type": "module",
+  "engines": {
+    "node": "22.x"
+  },
+  "scripts": {
+    "dev": "vercel dev",
+    "deploy": "vercel deploy --prod",
+    "test": "node --test tests/",
+    "test:watch": "node --test --watch tests/"
+  },
+  "dependencies": {
+    "nodemailer": "^6.9.16"
+  },
+  "devDependencies": {
+    "vercel": "^39.0.0"
+  }
+}
